@@ -2,6 +2,8 @@ import type { IncomingMessage } from "node:http";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app";
+import { saveWorkflowRun } from "../src/server/workflow/store";
+import { createInitialWorkflowRun } from "../src/shared/workflowSchema";
 
 describe("server API", () => {
   it("serves the app shell with no-store cache headers", async () => {
@@ -22,6 +24,65 @@ describe("server API", () => {
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.text).toContain("正在加载自动生成 PPT");
+  });
+
+  it("serves local SVG layout style preview images through the workflow image endpoint", async () => {
+    const app = createApp();
+    const run = createInitialWorkflowRun({
+      inputName: "style-preview.md",
+      slideCount: 3,
+      style: "product"
+    });
+    run.artifacts.layoutStylePreviewAssets = [
+      {
+        id: "layout_preview_product_showcase",
+        candidateId: "product_showcase",
+        status: "generated",
+        mimeType: "image/svg+xml",
+        url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#f8fafc"/><text x="120" y="160">Product showcase</text></svg>'
+        )}`
+      }
+    ];
+    saveWorkflowRun(run);
+
+    const response = await request(app).get(`/api/workflows/${run.id}/layout-previews/product_showcase/image`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("image/svg+xml");
+    const responseText = Buffer.isBuffer(response.body) ? response.body.toString("utf8") : response.text;
+    expect(responseText).toContain("<svg");
+    expect(responseText).toContain("Product showcase");
+  });
+
+  it("reports the configured local OpenAI-compatible gateway status in health checks", async () => {
+    const originalEnv = {
+      OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+      OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
+      OPENAI_TEXT_MODEL: process.env.OPENAI_TEXT_MODEL,
+      OPENAI_IMAGE_MODEL: process.env.OPENAI_IMAGE_MODEL
+    };
+    process.env.OPENAI_API_KEY = "test-key";
+    process.env.OPENAI_BASE_URL = "http://127.0.0.1:9/v1";
+    process.env.OPENAI_TEXT_MODEL = "gpt-5.5";
+    process.env.OPENAI_IMAGE_MODEL = "gpt-image-2";
+
+    try {
+      const app = createApp();
+      const response = await request(app).get("/api/health");
+
+      expect(response.status).toBe(200);
+      expect(response.body.ok).toBe(true);
+      expect(response.body.openai.baseURL).toBe("http://127.0.0.1:9/v1");
+      expect(response.body.openai.reachable).toBe(false);
+      expect(response.body.openai.textModel).toBe("gpt-5.5");
+      expect(response.body.openai.imageModel).toBe("gpt-image-2");
+    } finally {
+      process.env.OPENAI_API_KEY = originalEnv.OPENAI_API_KEY;
+      process.env.OPENAI_BASE_URL = originalEnv.OPENAI_BASE_URL;
+      process.env.OPENAI_TEXT_MODEL = originalEnv.OPENAI_TEXT_MODEL;
+      process.env.OPENAI_IMAGE_MODEL = originalEnv.OPENAI_IMAGE_MODEL;
+    }
   });
 
   it("generates a deck preview from pasted text", async () => {

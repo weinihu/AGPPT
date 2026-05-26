@@ -1,5 +1,5 @@
 import pptxgenModule from "pptxgenjs";
-import { DeckSpec, Layer, ShapeLayer } from "../../shared/schema";
+import { ChartLayer, DeckSpec, Layer, ShapeLayer } from "../../shared/schema";
 
 const SLIDE_W = 13.333;
 const SLIDE_H = 7.5;
@@ -57,15 +57,33 @@ function addLayer(slide: pptxgenModule.Slide, layer: Layer, deck: DeckSpec): voi
       bold: layer.bold,
       align: layer.align,
       valign: toPptValign(layer.valign),
+      transparency: transparency(layer.opacity),
       breakLine: false,
       fit: "shrink"
     });
     return;
   }
 
+  if (layer.kind === "chart") {
+    slide.addChart(toPptChartType(layer), toPptChartData(layer), {
+      ...box,
+      showTitle: Boolean(layer.title),
+      title: layer.title,
+      showLegend: false,
+      showValue: false,
+      catAxisLabelFontFace: "Microsoft YaHei",
+      catAxisLabelFontSize: 7,
+      valAxisLabelFontFace: "Microsoft YaHei",
+      valAxisLabelFontSize: 7,
+      valAxisMajorUnit: 20,
+      chartColors: [stripHash(deck.theme.primary), stripHash(deck.theme.accent)]
+    });
+    return;
+  }
+
   if (layer.assetUrl) {
     slide.addImage({
-      path: layer.assetUrl,
+      ...toPptImageSource(layer.assetUrl),
       ...box,
       transparency: transparency(layer.opacity)
     });
@@ -92,6 +110,18 @@ function addLayer(slide: pptxgenModule.Slide, layer: Layer, deck: DeckSpec): voi
   });
 }
 
+function toPptChartType(layer: ChartLayer): pptxgenModule.CHART_NAME {
+  return layer.chartType as pptxgenModule.CHART_NAME;
+}
+
+function toPptChartData(layer: ChartLayer) {
+  return layer.series.map((series) => ({
+    name: series.name,
+    labels: layer.categories,
+    values: series.values.slice(0, layer.categories.length)
+  }));
+}
+
 function toPptShape(layer: ShapeLayer): pptxgenModule.ShapeType {
   if (layer.shape === "ellipse") return "ellipse" as pptxgenModule.ShapeType;
   if (layer.shape === "line") return "line" as pptxgenModule.ShapeType;
@@ -106,6 +136,13 @@ function toInches(layer: Pick<Layer, "x" | "y" | "w" | "h">) {
     w: layer.w * SLIDE_W,
     h: layer.h * SLIDE_H
   };
+}
+
+function toPptImageSource(assetUrl: string): { data: string } | { path: string } {
+  if (assetUrl.startsWith("data:image/")) {
+    return { data: assetUrl };
+  }
+  return { path: assetUrl };
 }
 
 function stripHash(color: string): string {

@@ -3,3 +3,8 @@ dist/
 logs/
 .env
 .DS_Store
+.tmp/
+tmp/
+testPDF/
+*.bak
+tmp-*.png

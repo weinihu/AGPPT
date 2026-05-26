@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+export const PresentationContentDensitySchema = z.enum(["explanatory", "balanced", "visual-led", "structured"]);
+export const GenerationModeSchema = z.enum(["fast", "standard", "full"]);
+
+export const PresentationProfileSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  contentDensity: PresentationContentDensitySchema,
+  textStrategy: z.string().min(1),
+  visualStrategy: z.string().min(1),
+  reviewStrategy: z.string().min(1)
+});
+
 const NormalizedRectSchema = z.object({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
@@ -46,10 +58,26 @@ export const ImageLayerSchema = BaseLayerSchema.extend({
   fit: z.enum(["cover", "contain"]).default("cover")
 });
 
+export const ChartLayerSchema = BaseLayerSchema.extend({
+  kind: z.literal("chart"),
+  chartType: z.enum(["bar", "line", "pie"]).default("bar"),
+  title: z.string().min(1),
+  categories: z.array(z.string().min(1)).min(1),
+  series: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        values: z.array(z.number()).min(1)
+      })
+    )
+    .min(1)
+});
+
 export const LayerSchema = z.discriminatedUnion("kind", [
   TextLayerSchema,
   ShapeLayerSchema,
-  ImageLayerSchema
+  ImageLayerSchema,
+  ChartLayerSchema
 ]);
 
 export const LayerGroupSchema = z.object({
@@ -103,7 +131,7 @@ export const SlideSpecSchema = z.object({
   visualPrompt: z.string().min(20),
   speakerNotes: z.string().default(""),
   layerGroups: z.array(LayerGroupSchema).min(1),
-  layers: z.array(LayerSchema).min(2)
+  layers: z.array(LayerSchema).min(1)
 });
 
 export const DeckSpecSchema = z.object({
@@ -130,9 +158,16 @@ export const DeckSpecSchema = z.object({
 
 export const GenerateDeckOptionsSchema = z.object({
   slideCount: z.number().int().min(3).max(12).default(6),
+  slideCountMode: z.enum(["auto", "manual"]).default("manual"),
   style: z.enum(["executive", "research", "product", "minimal"]).default("product"),
+  generationMode: GenerationModeSchema.default("standard"),
   audience: z.string().default("业务用户"),
-  refineWithOpenAI: z.boolean().default(false)
+  pptTypeId: z.string().optional(),
+  requirementIds: z.array(z.string().min(1)).optional(),
+  presentationProfile: PresentationProfileSchema.optional(),
+  refineWithOpenAI: z.boolean().default(false),
+  pauseForLayoutChoice: z.boolean().default(false),
+  selectedLayoutStyleCandidateId: z.string().optional()
 });
 
 export const GenerateDeckRequestSchema = z.object({
@@ -143,9 +178,13 @@ export const GenerateDeckRequestSchema = z.object({
 export type TextLayer = z.infer<typeof TextLayerSchema>;
 export type ShapeLayer = z.infer<typeof ShapeLayerSchema>;
 export type ImageLayer = z.infer<typeof ImageLayerSchema>;
+export type ChartLayer = z.infer<typeof ChartLayerSchema>;
 export type Layer = z.infer<typeof LayerSchema>;
 export type LayerGroup = z.infer<typeof LayerGroupSchema>;
 export type DeckWorkflow = z.infer<typeof DeckWorkflowSchema>;
 export type SlideSpec = z.infer<typeof SlideSpecSchema>;
 export type DeckSpec = z.infer<typeof DeckSpecSchema>;
 export type GenerateDeckOptions = z.infer<typeof GenerateDeckOptionsSchema>;
+export type PresentationProfile = z.infer<typeof PresentationProfileSchema>;
+export type PresentationContentDensity = z.infer<typeof PresentationContentDensitySchema>;
+export type GenerationMode = z.infer<typeof GenerationModeSchema>;

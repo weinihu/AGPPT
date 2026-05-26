@@ -1,4 +1,5 @@
 import { DeckOutline, LogicReview, LogicReviewSchema, ResearchPack, SlideContent } from "../../shared/workflowSchema";
+import { reviewSlideContentQuality } from "./presentationQuality";
 
 export function reviewLogic(input: {
   outline: DeckOutline;
@@ -39,6 +40,22 @@ export function reviewLogic(input: {
       });
     }
   }
+
+  const finalSlide = input.slideContents[input.slideContents.length - 1];
+  if (finalSlide) {
+    const finalSlideText = [finalSlide.title, ...finalSlide.bullets, finalSlide.speakerNotes].join("\n");
+    if (/(下一页|下页|后续页|翻到下一页)/.test(finalSlideText)) {
+      issues.push({
+        id: "logic_final_slide_next_page",
+        severity: "error" as const,
+        slideId: finalSlide.slideId,
+        message: "最后一页仍出现“下一页”等过渡表述，无法作为收束页交付。",
+        suggestion: "改为结论、局限或下一步行动，不要指向不存在的后续页面。"
+      });
+    }
+  }
+
+  issues.push(...reviewSlideContentQuality(input.slideContents));
 
   return LogicReviewSchema.parse({
     status: issues.some((issue) => issue.severity === "error") ? "fail" : issues.length ? "warning" : "pass",

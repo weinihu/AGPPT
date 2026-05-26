@@ -1,0 +1,185 @@
+import { describe, expect, it } from "vitest";
+import { decomposeSlidePages } from "../src/server/stages/decomposeSlidePages";
+import { planSlideLayers } from "../src/server/stages/planSlideLayers";
+import type { DesignSystem, SlideContent, SlideStoryboard, SlideVisualReference } from "../src/shared/workflowSchema";
+
+const designSystem: DesignSystem = {
+  name: "Composable Report",
+  fontFamily: "Microsoft YaHei",
+  titleSize: 30,
+  bodySize: 14,
+  colors: {
+    background: "#F6F8FB",
+    surface: "#FFFFFF",
+    primary: "#17324D",
+    accent: "#16C7B7",
+    text: "#101824",
+    muted: "#697586"
+  },
+  spacingRule: "16:9 report canvas with strong hierarchy.",
+  shapeStyle: "clean editable cards, rules and panels",
+  imageStyle: "premium executive presentation page"
+};
+
+const slideContent: SlideContent = {
+  slideId: "slide_1",
+  title: "RocketKV: long-context inference compression",
+  bullets: [
+    "KV Cache grows linearly with context length.",
+    "RocketKV separates prefill and decoding pressure.",
+    "The report must keep the generated page coherent."
+  ],
+  chartSuggestion: "Use a two-lane workflow diagram, not a fake quantitative chart.",
+  speakerNotes: "Explain the page as a technical executive report.",
+  citationIds: []
+};
+
+const storyboard: SlideStoryboard = {
+  slideId: "slide_1",
+  goal: "Introduce the central compression problem and solution path.",
+  title: slideContent.title,
+  sequence: ["problem statement", "mechanism", "delivery implication"],
+  keyMessage: "The page should read as one coherent report slide.",
+  visualExpression: "full-page editorial technical diagram with clear hierarchy",
+  speakerNoteDirection: "Lead with the pain point, then the mechanism."
+};
+
+const generatedPage: SlideVisualReference = {
+  id: "reference_slide_1",
+  slideId: "slide_1",
+  layerId: "visual-reference",
+  status: "generated",
+  url: "data:image/png;base64,AA",
+  mimeType: "image/png"
+};
+
+describe("slide page decomposition", () => {
+  it("turns a generated full-page image into the primary page layer plus hidden editable decomposition regions", () => {
+    const [blueprint] = decomposeSlidePages({
+      designSystem,
+      slideContents: [slideContent],
+      storyboards: [storyboard],
+      visualReferences: [generatedPage]
+    });
+
+    expect(blueprint).toMatchObject({
+      slideId: "slide_1",
+      sourceImageId: "reference_slide_1",
+      sourceImageStatus: "generated",
+      decompositionMode: "image-guided"
+    });
+    expect(blueprint.regions.map((region) => region.id)).toEqual([
+      "page-visual",
+      "title",
+      "body",
+      "visual-structure",
+      "speaker-note"
+    ]);
+    expect(blueprint.regions.find((region) => region.id === "page-visual")).toMatchObject({
+      type: "image",
+      editable: true,
+      visible: true,
+      content: "full-page-image2-reference:reference_slide_1",
+      visualRole: "complete generated slide page"
+    });
+    expect(JSON.stringify(blueprint)).not.toContain("data:image");
+    expect(blueprint.regions.find((region) => region.id === "title")).toMatchObject({
+      type: "text",
+      editable: true,
+      visible: false,
+      visualRole: "future editable title zone"
+    });
+    expect(blueprint.regions.find((region) => region.id === "body")).toMatchObject({
+      type: "text",
+      editable: true,
+      visible: false,
+      visualRole: "future editable body zone"
+    });
+    expect(blueprint.regions.some((region) => region.id === "footer")).toBe(false);
+    expect(blueprint.regions.find((region) => region.id === "speaker-note")?.content).toBe(slideContent.speakerNotes);
+  });
+
+  it("uses the page blueprint without adding duplicate visible text above the full-page image", () => {
+    const [blueprint] = decomposeSlidePages({
+      designSystem,
+      slideContents: [slideContent],
+      storyboards: [storyboard],
+      visualReferences: [generatedPage]
+    });
+    const [plan] = planSlideLayers({
+      designSystem,
+      slideContents: [slideContent],
+      storyboards: [storyboard],
+      visualReferences: [generatedPage],
+      pageBlueprints: [blueprint]
+    });
+
+    expect(plan.layers.map((layer) => layer.id)).toEqual([
+      "page-visual",
+      "title",
+      "body",
+      "visual-structure",
+      "speaker-note"
+    ]);
+    expect(plan.layers.filter((layer) => layer.visible !== false && layer.type !== "note").map((layer) => layer.id)).toEqual(["page-visual"]);
+    expect(plan.layers.find((layer) => layer.id === "page-visual")?.type).toBe("image");
+    expect(plan.layers.find((layer) => layer.id === "title")).toMatchObject({
+      type: "text",
+      editable: true,
+      visible: false
+    });
+    expect(plan.layers.find((layer) => layer.id === "body")).toMatchObject({
+      type: "text",
+      editable: true,
+      visible: false
+    });
+    expect(plan.layers.some((layer) => layer.id === "footer")).toBe(false);
+    expect(plan.layers.some((layer) => layer.editHint.includes("complete page generated by image2"))).toBe(true);
+  });
+
+  it("exports the full-page image plus transparent native editable decomposition layers", async () => {
+    const { buildDeckSpec } = await import("../src/server/stages/composePptx");
+    const [blueprint] = decomposeSlidePages({
+      designSystem,
+      slideContents: [slideContent],
+      storyboards: [storyboard],
+      visualReferences: [generatedPage]
+    });
+    const [plan] = planSlideLayers({
+      designSystem,
+      slideContents: [slideContent],
+      storyboards: [storyboard],
+      visualReferences: [generatedPage],
+      pageBlueprints: [blueprint]
+    });
+    const deck = buildDeckSpec({
+      outline: {
+        title: "RocketKV report",
+        audience: "Engineering leadership",
+        thesis: "RocketKV needs a complete page image first, then editable decomposition.",
+        slides: [{ slideId: "slide_1", section: "Method", title: slideContent.title, purpose: storyboard.goal, narrativeLink: "Open the report." }]
+      },
+      designSystem,
+      layerPlans: [plan],
+      imagePrompts: [],
+      generatedAssets: [],
+      slideVisualReferences: [generatedPage],
+      style: "research"
+    });
+
+    const titleLayer = deck.slides[0].layers.find((layer) => layer.id === "slide_1_title");
+    const bodyLayer = deck.slides[0].layers.find((layer) => layer.id === "slide_1_body");
+
+    expect(plan.layers.some((layer) => layer.id === "title" && layer.visible === false)).toBe(true);
+    expect(deck.slides[0].layers.map((layer) => layer.id)).toEqual([
+      "slide_1_page-visual",
+      "slide_1_title",
+      "slide_1_body",
+      "slide_1_visual-structure"
+    ]);
+    expect(deck.slides[0].layers.find((layer) => layer.id === "slide_1_page-visual")?.opacity).toBe(1);
+    expect(titleLayer).toMatchObject({ kind: "text", opacity: 0, role: "title" });
+    expect(bodyLayer).toMatchObject({ kind: "text", opacity: 0, role: "body" });
+    expect(deck.slides[0].layers.some((layer) => layer.id === "slide_1_footer")).toBe(false);
+  });
+});

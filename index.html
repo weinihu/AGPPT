@@ -3,13 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Automatic Generate PPT</title>
+    <meta
+      name="description"
+      content="AGCPPT — 上传文档，AI 自动生成可编辑分层 PPTX 演示文稿。"
+    />
+    <title>AGCPPT · AI 演示文稿自动生成</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body { margin: 0; background: #fff; color: #1a1a2e; }
+      .boot-shell { font-family: Inter, system-ui, sans-serif; display: grid; min-height: 100vh; place-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+      .boot-shell h1 { font-size: 18px; font-weight: 700; margin: 0 0 8px; color: #1a1a2e; }
+      .boot-shell p { color: #8b90a5; font-size: 14px; margin: 0; line-height: 1.6; }
+    </style>
   </head>
   <body>
     <div id="root">
-      <div style="font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 32px; color: #17212b;">
-        <h1 style="margin: 0 0 10px; font-size: 24px;">正在加载自动生成 PPT</h1>
-        <p style="margin: 0; color: #65717c;">如果一直停留在这里，请按 Ctrl+F5 强制刷新，或确认 /assets 脚本资源可以正常加载。</p>
+      <div class="boot-shell">
+        <h1>正在加载自动生成 PPT</h1>
+        <p>如果一直停留在这里，请刷新页面或检查本地服务是否启动。</p>
       </div>
     </div>
     <script type="module" src="/src/client/main.tsx"></script>

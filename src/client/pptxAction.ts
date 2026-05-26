@@ -4,6 +4,7 @@ export function getPptxActionState(input: {
   hasDeck: boolean;
   exporting: boolean;
   preparedUrl: string;
+  hasLocalEdits?: boolean;
 }): { disabled: boolean; label: string; status: PptxActionStatus } {
   if (!input.hasDeck) {
     return {
@@ -16,7 +17,7 @@ export function getPptxActionState(input: {
   if (input.exporting) {
     return {
       disabled: true,
-      label: "合成 PPTX 中",
+      label: "正在打包 PPT",
       status: "exporting"
     };
   }
@@ -31,7 +32,20 @@ export function getPptxActionState(input: {
 
   return {
     disabled: false,
-    label: "合成 PPTX",
+    label: input.hasLocalEdits ? "重新打包 PPT" : "打包 PPT",
     status: "export"
   };
+}
+
+export type PptxExportSource = "prepared-url" | "workflow" | "local-deck";
+
+export function getPptxExportSource(input: {
+  hasLocalEdits: boolean;
+  hasPreparedUrl: boolean;
+  hasReadyWorkflowExport: boolean;
+}): PptxExportSource {
+  if (input.hasPreparedUrl) return "prepared-url";
+  if (input.hasLocalEdits) return "local-deck";
+  if (input.hasReadyWorkflowExport) return "workflow";
+  return "local-deck";
 }

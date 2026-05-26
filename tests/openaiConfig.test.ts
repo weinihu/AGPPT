@@ -19,6 +19,31 @@ describe("openai config", () => {
     expect(config.reasoningEffort).toBe("medium");
   });
 
+  it("routes fast and quality model roles from environment overrides", () => {
+    const env = {
+      OPENAI_API_KEY: "test-key",
+      OPENAI_TEXT_MODEL: "gpt-5.5",
+      OPENAI_FAST_MODEL: "gpt-5.4-mini",
+      OPENAI_QUALITY_MODEL: "gpt-5.5"
+    };
+
+    expect(readOpenAIConfig(env, "fast").model).toBe("gpt-5.4-mini");
+    expect(readOpenAIConfig(env, "content").model).toBe("gpt-5.4-mini");
+    expect(readOpenAIConfig(env, "quality").model).toBe("gpt-5.5");
+  });
+
+  it("allows a dedicated content model without changing final quality refinement", () => {
+    const env = {
+      OPENAI_API_KEY: "test-key",
+      OPENAI_TEXT_MODEL: "gpt-5.5",
+      OPENAI_FAST_MODEL: "gpt-5.4-mini",
+      OPENAI_CONTENT_MODEL: "gpt-5.2"
+    };
+
+    expect(readOpenAIConfig(env, "content").model).toBe("gpt-5.2");
+    expect(readOpenAIConfig(env, "quality").model).toBe("gpt-5.5");
+  });
+
   it("defaults to bounded timeout for web requests", () => {
     const config = readOpenAIConfig({
       OPENAI_API_KEY: "test-key"

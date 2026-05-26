@@ -10,7 +10,7 @@ export type OpenAIDeckInput = {
 };
 
 export async function generateDeckWithOpenAI(input: OpenAIDeckInput): Promise<DeckSpec> {
-  const config = readOpenAIConfig();
+  const config = readOpenAIConfig(process.env, "quality");
   const client = new OpenAI({
     apiKey: config.apiKey,
     baseURL: config.baseURL,

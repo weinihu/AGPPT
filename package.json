@@ -30,6 +30,7 @@
     "openai": "^6.37.0",
     "pdf-parse": "^2.4.5",
     "pptxgenjs": "^4.0.1",
+    "sharp": "^0.34.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {

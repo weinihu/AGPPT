@@ -12,7 +12,7 @@ export type DeckRefinerInput = {
 export type DeckRefiner = (input: DeckRefinerInput) => Promise<DeckSpec>;
 
 export async function refineDeckWithOpenAI(input: DeckRefinerInput): Promise<DeckSpec> {
-  const config = readOpenAIConfig();
+  const config = readOpenAIConfig(process.env, "quality");
   if (!config.apiKey) {
     throw new Error("未配置 OpenAI API Key，已保留本地可编辑 PPTX。");
   }

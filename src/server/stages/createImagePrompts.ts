@@ -3,7 +3,8 @@ import { DesignSystem, ImageLayerPrompt, ImageLayerPromptSchema, SlideLayerPlan 
 export function createImagePrompts(layerPlans: SlideLayerPlan[], designSystem: DesignSystem): ImageLayerPrompt[] {
   return layerPlans.flatMap((slide) =>
     slide.layers
-      .filter((layer) => layer.type === "image")
+      .filter((layer) => layer.type === "image" && layer.id !== "page-visual" && layer.visible !== false)
+      .filter((layer) => !isDirectImageLayer(layer.content))
       .map((layer) =>
         ImageLayerPromptSchema.parse({
           id: `prompt_${slide.slideId}_${layer.id}`,
@@ -23,4 +24,8 @@ export function createImagePrompts(layerPlans: SlideLayerPlan[], designSystem: D
         })
       )
   );
+}
+
+function isDirectImageLayer(content: string): boolean {
+  return /^data:image\/[a-z0-9.+-]+;base64,/i.test(content) || /^https?:\/\/\S+/i.test(content);
 }

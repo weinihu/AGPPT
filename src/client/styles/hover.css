@@ -1,0 +1,12 @@
+/* Hover Highlights for Workspace — Light Theme */
+
+.layer.hovered { 
+  outline: 2px solid var(--color-primary); 
+  outline-offset: 2px; 
+  box-shadow: 0 0 12px var(--color-accent-glow);
+}
+
+.layer-item.hovered { 
+  border-color: var(--color-primary); 
+  background: var(--color-primary-bg); 
+}
